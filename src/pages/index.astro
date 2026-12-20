@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ToolCard from '../components/ToolCard.astro';
 import ThemedShot from '../components/ThemedShot.astro';
 import { WEB_TOOLS } from '../lib/webtools';
+import { GAMES } from '../lib/games';
 import CodeBlocks from '../components/CodeBlocks.astro';
 import Icon from '../components/Icon.astro';
 import Slogan from '../components/Slogan.astro';
@@ -117,14 +118,14 @@ const md = (p: Post) => formatDate(p.data.date).slice(5);
   </section>
 
   <section class="container play-strip" aria-label="休闲">
-    <a class="play-link" href="/play/tetris/">
+    <a class="play-link" href="/play/">
       <span class="blocks" aria-hidden="true">
         {/* A T piece resting on a red stub and a yellow O, like the bottom of a well. */}
         {['b2', 'b2', 'b2', '', 'b3', 'b2', 'b1', 'b1', 'b3', 'b3', 'b1', 'b1'].map((c) => <i class={c || undefined} />)}
       </span>
       <span class="pl-text">
         <span class="pl-k">休闲</span>
-        <span class="pl-d">写代码累了，玩一局俄罗斯方块</span>
+        <span class="pl-d">写代码累了，玩一局：{GAMES.map((g) => g.name).join('、')}</span>
       </span>
       <span class="pl-go"><Icon name="arrowRight" size={16} /></span>
     </a>

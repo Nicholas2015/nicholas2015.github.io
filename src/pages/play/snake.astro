@@ -1,0 +1,451 @@
+---
+import GameLayout from '../../layouts/GameLayout.astro';
+---
+
+<GameLayout slug="snake">
+  <div class="sn">
+    <div class="top">
+      <dl class="g-stats">
+        <div><dt>得分</dt><dd class="num" data-score>0</dd></div>
+        <div><dt>最高</dt><dd class="num" data-best>0</dd></div>
+      </dl>
+      <button type="button" class="g-btn" data-pause disabled>暂停</button>
+    </div>
+
+    <div class="board-wrap" data-wrap>
+      <canvas data-board aria-label="游戏区域" role="img"></canvas>
+      <div class="g-overlay" data-overlay>
+        <p class="g-ov-title" data-ov-title>准备好了吗</p>
+        <p class="g-ov-sub" data-ov-sub></p>
+        <button type="button" class="g-btn primary" data-primary>开始游戏</button>
+      </div>
+    </div>
+
+    <div class="pad" aria-label="触屏方向键">
+      <button type="button" data-dir="up" aria-label="向上">↑</button>
+      <button type="button" data-dir="left" aria-label="向左">←</button>
+      <button type="button" data-dir="down" aria-label="向下">↓</button>
+      <button type="button" data-dir="right" aria-label="向右">→</button>
+    </div>
+
+    <ul class="g-keys">
+      <li><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 转向</li>
+      <li><kbd>空格</kbd><kbd>P</kbd> 暂停，<kbd>Enter</kbd> 开始或继续</li>
+    </ul>
+  </div>
+</GameLayout>
+
+<style>
+  .sn {
+    /* Square board sized so it fits the viewport height with the header and title above it. */
+    --size: clamp(240px, calc(100svh - 260px), 480px);
+    max-width: min(100%, var(--size));
+  }
+
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .top .g-stats {
+    grid-template-columns: repeat(2, minmax(6rem, auto));
+    gap: 24px;
+  }
+
+  .board-wrap {
+    position: relative;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+    background: var(--code-bg);
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+
+  .g-keys {
+    margin-top: 14px;
+  }
+
+  .pad {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .sn {
+      --size: clamp(240px, calc(100svh - 400px), 480px);
+    }
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(2, 56px);
+      grid-template-areas:
+        '. up .'
+        'left down right';
+      gap: 8px;
+      justify-content: center;
+      margin-top: 16px;
+    }
+    .pad button {
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-lg);
+      background: var(--surface);
+      color: var(--text);
+      font: 500 22px/1 var(--font);
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .pad button:active {
+      background: var(--bg-sunk);
+    }
+    .pad [data-dir='up'] { grid-area: up; }
+    .pad [data-dir='left'] { grid-area: left; }
+    .pad [data-dir='down'] { grid-area: down; }
+    .pad [data-dir='right'] { grid-area: right; }
+  }
+</style>
+
+<script>
+  type Dir = 'up' | 'down' | 'left' | 'right';
+  type Pt = { x: number; y: number };
+
+  const N = 20; // cells per side
+  const START_MS = 150; // ms per step at the start
+  const MIN_MS = 65; // fastest
+  const SPEEDUP = 3; // ms faster per food
+  const BEST_KEY = 'play:snake:best';
+  const VEC: Record<Dir, Pt> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+  const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const KEYS: Record<string, Dir> = {
+    ArrowUp: 'up',
+    ArrowDown: 'down',
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    KeyW: 'up',
+    KeyS: 'down',
+    KeyA: 'left',
+    KeyD: 'right',
+  };
+
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const cv = $<HTMLCanvasElement>('[data-board]');
+  const wrap = $<HTMLElement>('[data-wrap]');
+  const overlay = $<HTMLElement>('[data-overlay]');
+  const ovTitle = $<HTMLElement>('[data-ov-title]');
+  const ovSub = $<HTMLElement>('[data-ov-sub]');
+  const primaryBtn = $<HTMLButtonElement>('[data-primary]');
+  const pauseBtn = $<HTMLButtonElement>('[data-pause]');
+  const scoreEl = $<HTMLElement>('[data-score]');
+  const bestEl = $<HTMLElement>('[data-best]');
+  const coarse = matchMedia('(pointer: coarse)');
+
+  let snake: Pt[] = [];
+  let dir: Dir = 'right';
+  let queue: Dir[] = []; // turns pressed faster than the snake steps
+  let food: Pt = { x: 0, y: 0 };
+  let score = 0;
+  let best = 0;
+  let stepMs = START_MS;
+  let state: 'idle' | 'playing' | 'paused' | 'over' = 'idle';
+  try {
+    best = Number(localStorage.getItem(BEST_KEY)) || 0;
+  } catch {}
+
+  const same = (a: Pt, b: Pt) => a.x === b.x && a.y === b.y;
+
+  const placeFood = () => {
+    const taken = new Set(snake.map((p) => p.y * N + p.x));
+    const free: number[] = [];
+    for (let i = 0; i < N * N; i++) if (!taken.has(i)) free.push(i);
+    if (!free.length) return false;
+    const i = free[Math.floor(Math.random() * free.length)];
+    food = { x: i % N, y: Math.floor(i / N) };
+    return true;
+  };
+
+  const turn = (d: Dir) => {
+    if (state !== 'playing') return;
+    const last = queue.at(-1) ?? dir;
+    if (d === last || d === OPPOSITE[last] || queue.length >= 3) return;
+    queue.push(d);
+  };
+
+  const step = () => {
+    dir = queue.shift() ?? dir;
+    const head = snake[0];
+    const next = { x: head.x + VEC[dir].x, y: head.y + VEC[dir].y };
+    const eating = same(next, food);
+    // The tail moves out of the way this step unless the snake is growing.
+    const body = eating ? snake : snake.slice(0, -1);
+    if (next.x < 0 || next.x >= N || next.y < 0 || next.y >= N || body.some((p) => same(p, next))) {
+      return gameOver(false);
+    }
+    snake.unshift(next);
+    if (eating) {
+      score += 10;
+      stepMs = Math.max(MIN_MS, stepMs - SPEEDUP);
+      if (!placeFood()) return gameOver(true);
+    } else {
+      snake.pop();
+    }
+    showStats();
+  };
+
+  // ---- flow ----
+
+  let raf = 0;
+  let last = 0;
+  let acc = 0;
+  const loop = (now: number) => {
+    acc += Math.min(now - last, 200);
+    last = now;
+    while (acc >= stepMs && state === 'playing') {
+      acc -= stepMs;
+      step();
+    }
+    draw();
+    if (state === 'playing') raf = requestAnimationFrame(loop);
+  };
+  const run = () => {
+    cancelAnimationFrame(raf);
+    last = performance.now();
+    acc = 0;
+    raf = requestAnimationFrame(loop);
+  };
+
+  const start = () => {
+    const mid = Math.floor(N / 2);
+    snake = [
+      { x: mid, y: mid },
+      { x: mid - 1, y: mid },
+      { x: mid - 2, y: mid },
+    ];
+    dir = 'right';
+    queue = [];
+    score = 0;
+    stepMs = START_MS;
+    placeFood();
+    state = 'playing';
+    sync();
+    run();
+  };
+
+  const pause = () => {
+    if (state !== 'playing') return;
+    state = 'paused';
+    cancelAnimationFrame(raf);
+    sync();
+  };
+
+  const resume = () => {
+    if (state !== 'paused') return;
+    state = 'playing';
+    sync();
+    run();
+  };
+
+  function gameOver(full: boolean) {
+    state = 'over';
+    cancelAnimationFrame(raf);
+    const record = score > best;
+    if (record) {
+      best = score;
+      try {
+        localStorage.setItem(BEST_KEY, String(best));
+      } catch {}
+    }
+    ovTitle.dataset.result = full ? 'full' : record && score > 0 ? 'record' : 'over';
+    sync();
+    draw();
+  }
+
+  const primary = () => (state === 'paused' ? resume() : start());
+
+  function sync() {
+    const touch = coarse.matches;
+    overlay.hidden = state === 'playing';
+    pauseBtn.disabled = state === 'idle' || state === 'over';
+    pauseBtn.textContent = state === 'paused' ? '继续' : '暂停';
+    if (state === 'playing') {
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    } else if (state === 'idle') {
+      ovTitle.textContent = '准备好了吗';
+      ovSub.textContent = touch ? '在棋盘上滑动，或用下方按钮转向' : '方向键或 WASD 转向';
+      primaryBtn.textContent = '开始游戏';
+    } else if (state === 'paused') {
+      ovTitle.textContent = '已暂停';
+      ovSub.textContent = touch ? '' : '按空格、P 或 Enter 继续';
+      primaryBtn.textContent = '继续';
+    } else {
+      const r = ovTitle.dataset.result;
+      ovTitle.textContent = r === 'full' ? '整个棋盘都满了' : r === 'record' ? '新纪录' : '游戏结束';
+      ovSub.textContent = `得分 ${score.toLocaleString('zh-CN')}，长度 ${snake.length}`;
+      primaryBtn.textContent = '再来一局';
+    }
+    showStats();
+  }
+
+  const showStats = () => {
+    scoreEl.textContent = score.toLocaleString('zh-CN');
+    bestEl.textContent = Math.max(best, score).toLocaleString('zh-CN');
+  };
+
+  // ---- drawing ----
+
+  const colors = { snake: '#30483d', food: '#c45a45', line: 'rgba(0,0,0,0.06)' };
+  const readTheme = () => {
+    const cs = getComputedStyle(document.documentElement);
+    colors.snake = cs.getPropertyValue('--logo-ink').trim() || colors.snake;
+    colors.line = cs.getPropertyValue('--line').trim() || colors.line;
+  };
+
+  const fit = () => {
+    const dpr = devicePixelRatio || 1;
+    const w = Math.round(cv.clientWidth * dpr);
+    if (cv.width !== w || cv.height !== w) cv.width = cv.height = w;
+    draw();
+  };
+
+  const rect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else ctx.rect(x, y, w, h);
+    ctx.fill();
+  };
+
+  function draw() {
+    const ctx = cv.getContext('2d')!;
+    const W = cv.width;
+    const s = W / N;
+    ctx.clearRect(0, 0, W, W);
+
+    // A light checker so the player can judge distances.
+    ctx.fillStyle = colors.line;
+    ctx.globalAlpha = 0.45;
+    for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) ctx.fillRect(x * s, y * s, s, s);
+    ctx.globalAlpha = 1;
+
+    if (!snake.length) return;
+
+    const pad = s * 0.1;
+    ctx.fillStyle = colors.food;
+    ctx.beginPath();
+    ctx.arc((food.x + 0.5) * s, (food.y + 0.5) * s, s * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body segments join toward each other, so the snake reads as one line rather than a row of beads.
+    ctx.fillStyle = colors.snake;
+    snake.forEach((p, i) => {
+      const alpha = i === 0 ? 1 : Math.max(0.55, 1 - i * 0.02);
+      ctx.globalAlpha = state === 'over' ? alpha * 0.6 : alpha;
+      rect(ctx, p.x * s + pad, p.y * s + pad, s - pad * 2, s - pad * 2, s * 0.26);
+      const prev = snake[i - 1];
+      if (prev) {
+        const x = Math.min(p.x, prev.x) * s + pad;
+        const y = Math.min(p.y, prev.y) * s + pad;
+        const w = (Math.abs(p.x - prev.x) + 1) * s - pad * 2;
+        const h = (Math.abs(p.y - prev.y) + 1) * s - pad * 2;
+        ctx.fillRect(x, y, w, h);
+      }
+    });
+    ctx.globalAlpha = 1;
+
+    // Eyes on the head, looking the way it goes.
+    const h = snake[0];
+    const v = VEC[dir];
+    const cx = (h.x + 0.5) * s;
+    const cy = (h.y + 0.5) * s;
+    const side = { x: -v.y, y: v.x };
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--code-bg').trim() || '#fff';
+    for (const k of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx + v.x * s * 0.15 + side.x * s * 0.18 * k, cy + v.y * s * 0.15 + side.y * s * 0.18 * k, s * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // ---- input ----
+
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if (state !== 'playing') {
+      const resumeKey = state === 'paused' && (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape');
+      if (e.code === 'Enter' || resumeKey) {
+        e.preventDefault();
+        primary();
+      }
+      return;
+    }
+    if (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') {
+      e.preventDefault();
+      return pause();
+    }
+    const d = KEYS[e.code];
+    if (!d) return;
+    e.preventDefault(); // Arrows would otherwise scroll the page.
+    turn(d);
+  });
+
+  let sx = 0;
+  let sy = 0;
+  let tracking = false;
+  wrap.addEventListener('pointerdown', (e) => {
+    if ((e.target as Element).closest('button')) return;
+    tracking = true;
+    sx = e.clientX;
+    sy = e.clientY;
+  });
+  // Turn as soon as the finger has moved far enough, without waiting for it to lift.
+  wrap.addEventListener('pointermove', (e) => {
+    if (!tracking) return;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
+    sx = e.clientX;
+    sy = e.clientY;
+  });
+  const endTrack = () => (tracking = false);
+  wrap.addEventListener('pointerup', endTrack);
+  wrap.addEventListener('pointercancel', endTrack);
+
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-dir]')) {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      turn(b.dataset.dir as Dir);
+    });
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  primaryBtn.addEventListener('click', primary);
+  pauseBtn.addEventListener('click', () => (state === 'paused' ? resume() : pause()));
+  document.addEventListener('visibilitychange', () => document.hidden && pause());
+  addEventListener('blur', pause);
+
+  new ResizeObserver(fit).observe(cv);
+  const retheme = () => {
+    readTheme();
+    draw();
+  };
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+  coarse.addEventListener('change', sync);
+
+  readTheme();
+  sync();
+  fit();
+</script>

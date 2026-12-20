@@ -1,0 +1,489 @@
+---
+import GameLayout from '../../layouts/GameLayout.astro';
+---
+
+<GameLayout slug="2048">
+  <div class="g2048">
+    <div class="top">
+      <dl class="g-stats">
+        <div><dt>得分</dt><dd class="num" data-score>0</dd></div>
+        <div><dt>最高</dt><dd class="num" data-best>0</dd></div>
+      </dl>
+      <button type="button" class="g-btn" data-new>新游戏</button>
+    </div>
+
+    <div class="board" data-board>
+      <div class="cells" aria-hidden="true">
+        {Array.from({ length: 16 }, () => <span />)}
+      </div>
+      <div class="tiles" data-tiles aria-live="polite"></div>
+      <div class="g-overlay" data-overlay hidden>
+        <p class="g-ov-title" data-ov-title></p>
+        <p class="g-ov-sub" data-ov-sub></p>
+        <div class="ov-acts">
+          <button type="button" class="g-btn" data-keep hidden>继续玩</button>
+          <button type="button" class="g-btn primary" data-again>再来一局</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="hint">
+      <span class="k">方向键或 WASD 移动，</span><span class="t">在棋盘上滑动来移动，</span>相同的数字碰到一起会合并
+    </p>
+  </div>
+</GameLayout>
+
+<style>
+  .g2048 {
+    max-width: 440px;
+  }
+
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .top .g-stats {
+    grid-template-columns: repeat(2, minmax(6rem, auto));
+    gap: 24px;
+  }
+
+  .board {
+    --gap: clamp(6px, 2.4vw, 12px);
+    position: relative;
+    padding: var(--gap);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+    background: var(--code-bg);
+    container-type: inline-size;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+  }
+
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+
+  .cells span {
+    aspect-ratio: 1;
+    border-radius: var(--r-md);
+    background: var(--line);
+  }
+
+  .tiles {
+    position: absolute;
+    inset: var(--gap);
+  }
+
+  /* Tiles are placed with translate, so a move is a transition and new or merged tiles can scale on their own. */
+  .tiles :global(.tile) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: calc((100% - 3 * var(--gap)) / 4);
+    aspect-ratio: 1;
+    border-radius: var(--r-md);
+    font: 700 10cqi/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    translate: calc(var(--c) * (100% + var(--gap))) calc(var(--r) * (100% + var(--gap)));
+    transition: translate 100ms ease-in-out;
+  }
+
+  .tiles :global(.tile[data-len='3']) { font-size: 8.4cqi; }
+  .tiles :global(.tile[data-len='4']) { font-size: 6.8cqi; }
+  .tiles :global(.tile[data-len='5']) { font-size: 5.4cqi; }
+
+  .tiles :global(.tile.dying) {
+    z-index: 0;
+  }
+
+  .tiles :global(.tile.new) {
+    animation: appear 160ms ease-out 90ms backwards;
+  }
+
+  .tiles :global(.tile.merged) {
+    z-index: 2;
+    animation: pop 180ms ease-out 90ms backwards;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      scale: 0.3;
+    }
+  }
+
+  @keyframes pop {
+    0% {
+      scale: 0.7;
+    }
+    60% {
+      scale: 1.1;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+
+  /* A warm-to-green ramp in the site's clay and ink, with text that keeps contrast at every step. */
+  .tiles :global([data-v='2']) { background: #ece7dd; color: #4a463e; }
+  .tiles :global([data-v='4']) { background: #e4d9c2; color: #4a463e; }
+  .tiles :global([data-v='8']) { background: #e5bb8f; color: #3a2a1a; }
+  .tiles :global([data-v='16']) { background: #da9f69; color: #2a1d10; }
+  .tiles :global([data-v='32']) { background: #c9804e; color: #fff; }
+  .tiles :global([data-v='64']) { background: #b5603a; color: #fff; }
+  .tiles :global([data-v='128']) { background: #b3cbb6; color: #1f2e26; }
+  .tiles :global([data-v='256']) { background: #8aac94; color: #10201a; }
+  .tiles :global([data-v='512']) { background: #5c8169; color: #fff; }
+  .tiles :global([data-v='1024']) { background: #44685a; color: #fff; }
+  .tiles :global([data-v='2048']) { background: #30483d; color: #fff; box-shadow: 0 0 0 2px #d0a073 inset; }
+  .tiles :global([data-v='big']) { background: #26251e; color: #f7f7f4; }
+
+  :global(:root[data-theme='dark']) .tiles :global(.tile) {
+    filter: brightness(0.86);
+  }
+
+  :global(:root[data-theme='dark']) .tiles :global([data-v='big']) {
+    background: #eeece6;
+    color: #12110f;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .tiles :global(.tile) {
+      filter: brightness(0.86);
+    }
+    :global(:root:not([data-theme='light'])) .tiles :global([data-v='big']) {
+      background: #eeece6;
+      color: #12110f;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tiles :global(.tile) {
+      transition: none;
+      animation: none !important;
+    }
+  }
+
+  .ov-acts {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ov-acts [hidden] {
+    display: none;
+  }
+
+  .hint {
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  .hint .t {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .hint .k {
+      display: none;
+    }
+    .hint .t {
+      display: inline;
+    }
+  }
+</style>
+
+<script>
+  type Dir = 'up' | 'down' | 'left' | 'right';
+  type Tile = { v: number; r: number; c: number; el: HTMLElement };
+
+  const N = 4;
+  const SLIDE = 110; // ms, a little over the CSS transition
+  const BEST_KEY = 'play:2048:best';
+  const SAVE_KEY = 'play:2048:state';
+  const VEC: Record<Dir, [number, number]> = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+  const KEYS: Record<string, Dir> = {
+    ArrowUp: 'up',
+    ArrowDown: 'down',
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    KeyW: 'up',
+    KeyS: 'down',
+    KeyA: 'left',
+    KeyD: 'right',
+  };
+
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const board = $<HTMLElement>('[data-board]');
+  const layer = $<HTMLElement>('[data-tiles]');
+  const overlay = $<HTMLElement>('[data-overlay]');
+  const ovTitle = $<HTMLElement>('[data-ov-title]');
+  const ovSub = $<HTMLElement>('[data-ov-sub]');
+  const keepBtn = $<HTMLButtonElement>('[data-keep]');
+  const scoreEl = $<HTMLElement>('[data-score]');
+  const bestEl = $<HTMLElement>('[data-best]');
+
+  let grid: (Tile | null)[][] = [];
+  let score = 0;
+  let best = 0;
+  let won = false; // reached 2048 at some point this game
+  let over = false;
+  const dying = new Set<HTMLElement>();
+
+  const store = {
+    get: (k: string) => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    set: (k: string, v: string | null) => {
+      try {
+        if (v === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, v);
+      } catch {}
+    },
+  };
+  best = Number(store.get(BEST_KEY)) || 0;
+
+  const place = (t: Tile) => {
+    t.el.style.setProperty('--r', String(t.r));
+    t.el.style.setProperty('--c', String(t.c));
+  };
+
+  const makeTile = (v: number, r: number, c: number, kind: 'new' | 'merged' | '') => {
+    const el = document.createElement('div');
+    el.className = kind ? `tile ${kind}` : 'tile';
+    el.dataset.v = v > 2048 ? 'big' : String(v);
+    el.dataset.len = String(Math.min(String(v).length, 5));
+    el.textContent = String(v);
+    const t: Tile = { v, r, c, el };
+    place(t);
+    layer.append(el);
+    grid[r][c] = t;
+    return t;
+  };
+
+  const empties = () => {
+    const out: [number, number][] = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c]) out.push([r, c]);
+    return out;
+  };
+
+  const addRandom = () => {
+    const e = empties();
+    if (!e.length) return;
+    const [r, c] = e[Math.floor(Math.random() * e.length)];
+    makeTile(Math.random() < 0.9 ? 2 : 4, r, c, 'new');
+  };
+
+  const canMove = () => {
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const t = grid[r][c];
+        if (!t) return true;
+        if (c + 1 < N && grid[r][c + 1]?.v === t.v) return true;
+        if (r + 1 < N && grid[r + 1][c]?.v === t.v) return true;
+      }
+    }
+    return false;
+  };
+
+  const flushDying = () => {
+    for (const el of dying) el.remove();
+    dying.clear();
+  };
+
+  const showStats = () => {
+    if (score > best) {
+      best = score;
+      store.set(BEST_KEY, String(best));
+    }
+    scoreEl.textContent = score.toLocaleString('zh-CN');
+    bestEl.textContent = best.toLocaleString('zh-CN');
+  };
+
+  const save = () => {
+    if (over) return store.set(SAVE_KEY, null);
+    const cells = grid.map((row) => row.map((t) => t?.v ?? 0));
+    store.set(SAVE_KEY, JSON.stringify({ cells, score, won }));
+  };
+
+  const showOverlay = (kind: 'win' | 'over' | null) => {
+    overlay.hidden = !kind;
+    if (kind === 'win') {
+      ovTitle.textContent = '凑出 2048 了';
+      ovSub.textContent = `得分 ${score.toLocaleString('zh-CN')}，可以接着玩，看能走多远`;
+      keepBtn.hidden = false;
+    } else if (kind === 'over') {
+      ovTitle.textContent = '没有可以走的了';
+      ovSub.textContent = `得分 ${score.toLocaleString('zh-CN')}${score > 0 && score === best ? '，新纪录' : ''}`;
+      keepBtn.hidden = true;
+    }
+  };
+
+  const move = (dir: Dir) => {
+    if (over || !overlay.hidden) return;
+    flushDying();
+    const [dr, dc] = VEC[dir];
+    const rows = [...Array(N).keys()];
+    const cols = [...Array(N).keys()];
+    if (dr === 1) rows.reverse();
+    if (dc === 1) cols.reverse();
+
+    const fresh = new Set<Tile>(); // tiles made by a merge this turn, which can't merge again
+    let moved = false;
+    let reached = false;
+
+    for (const r of rows) {
+      for (const c of cols) {
+        const t = grid[r][c];
+        if (!t) continue;
+        let nr = r;
+        let nc = c;
+        let target: Tile | null = null;
+        while (true) {
+          const tr = nr + dr;
+          const tc = nc + dc;
+          if (tr < 0 || tr >= N || tc < 0 || tc >= N) break;
+          const o = grid[tr][tc];
+          if (!o) {
+            nr = tr;
+            nc = tc;
+            continue;
+          }
+          if (o.v === t.v && !fresh.has(o)) target = o;
+          break;
+        }
+
+        grid[r][c] = null;
+        if (target) {
+          // Both tiles slide onto the spot and fade under the merged one.
+          t.r = target.r;
+          t.c = target.c;
+          place(t);
+          t.el.classList.add('dying');
+          target.el.classList.add('dying');
+          dying.add(t.el).add(target.el);
+          const m = makeTile(t.v * 2, target.r, target.c, 'merged');
+          fresh.add(m);
+          score += m.v;
+          if (m.v === 2048 && !won) reached = true;
+          moved = true;
+        } else {
+          grid[nr][nc] = t;
+          if (nr !== r || nc !== c) {
+            t.r = nr;
+            t.c = nc;
+            place(t);
+            moved = true;
+          }
+        }
+      }
+    }
+
+    if (!moved) return;
+    setTimeout(flushDying, SLIDE);
+    addRandom();
+    showStats();
+    if (reached) {
+      won = true;
+      showOverlay('win');
+    } else if (!canMove()) {
+      over = true;
+      showOverlay('over');
+    }
+    save();
+  };
+
+  const start = (cells?: number[][], s = 0, w = false) => {
+    flushDying();
+    layer.innerHTML = '';
+    grid = Array.from({ length: N }, () => Array<Tile | null>(N).fill(null));
+    score = s;
+    won = w;
+    over = false;
+    if (cells) {
+      cells.forEach((row, r) => row.forEach((v, c) => v && makeTile(v, r, c, '')));
+    } else {
+      addRandom();
+      addRandom();
+    }
+    showOverlay(null);
+    showStats();
+    if (!canMove()) {
+      over = true;
+      showOverlay('over');
+    }
+    save();
+  };
+
+  // Pick up a game left unfinished, if the saved one looks sane.
+  const restore = () => {
+    try {
+      const s = JSON.parse(store.get(SAVE_KEY) ?? 'null');
+      const ok =
+        s &&
+        Array.isArray(s.cells) &&
+        s.cells.length === N &&
+        s.cells.every((row: unknown) => Array.isArray(row) && row.length === N && row.every((v) => Number.isInteger(v) && v >= 0)) &&
+        s.cells.flat().some((v: number) => v > 0);
+      if (ok) return start(s.cells, Number(s.score) || 0, !!s.won);
+    } catch {}
+    start();
+  };
+
+  // ---- input ----
+
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const dir = KEYS[e.code];
+    if (!dir) return;
+    if (over || !overlay.hidden) return;
+    e.preventDefault(); // Arrows would otherwise scroll the page.
+    move(dir);
+  });
+
+  let sx = 0;
+  let sy = 0;
+  let tracking = false;
+  board.addEventListener('pointerdown', (e) => {
+    if ((e.target as Element).closest('button')) return;
+    tracking = true;
+    sx = e.clientX;
+    sy = e.clientY;
+  });
+  board.addEventListener('pointerup', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
+  });
+  board.addEventListener('pointercancel', () => (tracking = false));
+
+  const newGame = () => {
+    store.set(SAVE_KEY, null);
+    start();
+  };
+  $('[data-new]').addEventListener('click', newGame);
+  $('[data-again]').addEventListener('click', newGame);
+  keepBtn.addEventListener('click', () => showOverlay(null));
+
+  restore();
+</script>

@@ -1,93 +1,61 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import Icon from '../../components/Icon.astro';
-import { GAMES } from '../../lib/games';
-
-const game = GAMES.find((g) => g.slug === 'tetris')!;
+import GameLayout from '../../layouts/GameLayout.astro';
 ---
 
-<BaseLayout title={game.name} description={game.tagline}>
-  <div class="container tt">
-    <a class="back arrow-link" href="/play/"><Icon name="arrowLeft" size={16} /> 全部游戏</a>
-    <h1>{game.name}</h1>
-
-    <div class="game">
-      <div class="board-wrap">
-        <canvas data-board aria-label="游戏区域" role="img"></canvas>
-        <div class="overlay" data-overlay>
-          <p class="ov-title" data-ov-title>准备好了吗</p>
-          <p class="ov-sub" data-ov-sub></p>
-          <button type="button" class="btn primary" data-primary>开始游戏</button>
-        </div>
+<GameLayout slug="tetris">
+  <div class="game">
+    <div class="board-wrap">
+      <canvas data-board aria-label="游戏区域" role="img"></canvas>
+      <div class="g-overlay" data-overlay>
+        <p class="g-ov-title" data-ov-title>准备好了吗</p>
+        <p class="g-ov-sub" data-ov-sub></p>
+        <button type="button" class="g-btn primary" data-primary>开始游戏</button>
       </div>
-
-      <aside class="side">
-        <div class="box">
-          <span class="lbl">下一个</span>
-          <canvas class="cv-next" data-next></canvas>
-        </div>
-        <div class="box">
-          <span class="lbl">暂存</span>
-          <canvas class="cv-hold" data-hold></canvas>
-        </div>
-        <dl class="stats">
-          <div><dt>得分</dt><dd class="num" data-score>0</dd></div>
-          <div><dt>等级</dt><dd class="num" data-level>1</dd></div>
-          <div><dt>行数</dt><dd class="num" data-lines>0</dd></div>
-          <div><dt>最高</dt><dd class="num" data-best>0</dd></div>
-        </dl>
-        <button type="button" class="btn" data-pause disabled>暂停</button>
-        <ul class="keys">
-          <li><kbd>←</kbd><kbd>→</kbd> 移动</li>
-          <li><kbd>↑</kbd><kbd>X</kbd> 顺时针转</li>
-          <li><kbd>Z</kbd> 逆时针转</li>
-          <li><kbd>↓</kbd> 加速下落</li>
-          <li><kbd>空格</kbd> 直接落到底</li>
-          <li><kbd>C</kbd><kbd>Shift</kbd> 暂存</li>
-          <li><kbd>P</kbd><kbd>Esc</kbd> 暂停</li>
-        </ul>
-      </aside>
     </div>
 
-    <div class="touch" aria-label="触屏操作">
-      <button type="button" data-act="hold">暂存</button>
-      <button type="button" data-act="cw" aria-label="旋转">↻</button>
-      <button type="button" data-act="drop">落到底</button>
-      <button type="button" data-act="left" aria-label="左移">←</button>
-      <button type="button" data-act="soft" aria-label="加速下落">↓</button>
-      <button type="button" data-act="right" aria-label="右移">→</button>
-    </div>
-
-    <p class="note">最高分只保存在这个浏览器里</p>
+    <aside class="side">
+      <div class="box">
+        <span class="lbl">下一个</span>
+        <canvas class="cv-next" data-next></canvas>
+      </div>
+      <div class="box">
+        <span class="lbl">暂存</span>
+        <canvas class="cv-hold" data-hold></canvas>
+      </div>
+      <dl class="g-stats">
+        <div><dt>得分</dt><dd class="num" data-score>0</dd></div>
+        <div><dt>等级</dt><dd class="num" data-level>1</dd></div>
+        <div><dt>行数</dt><dd class="num" data-lines>0</dd></div>
+        <div><dt>最高</dt><dd class="num" data-best>0</dd></div>
+      </dl>
+      <button type="button" class="g-btn" data-pause disabled>暂停</button>
+      <ul class="g-keys">
+        <li><kbd>←</kbd><kbd>→</kbd> 移动</li>
+        <li><kbd>↑</kbd><kbd>X</kbd> 顺时针转</li>
+        <li><kbd>Z</kbd> 逆时针转</li>
+        <li><kbd>↓</kbd> 加速下落</li>
+        <li><kbd>空格</kbd> 直接落到底</li>
+        <li><kbd>C</kbd><kbd>Shift</kbd> 暂存</li>
+        <li><kbd>P</kbd><kbd>Esc</kbd> 暂停</li>
+      </ul>
+    </aside>
   </div>
-</BaseLayout>
+
+  <div class="touch" aria-label="触屏操作">
+    <button type="button" data-act="hold">暂存</button>
+    <button type="button" data-act="cw" aria-label="旋转">↻</button>
+    <button type="button" data-act="drop">落到底</button>
+    <button type="button" data-act="left" aria-label="左移">←</button>
+    <button type="button" data-act="soft" aria-label="加速下落">↓</button>
+    <button type="button" data-act="right" aria-label="右移">→</button>
+  </div>
+</GameLayout>
 
 <style>
-  .tt {
-    padding-top: clamp(24px, 5vw, 48px);
-  }
-
-  .back {
-    font-size: 14px;
-    color: var(--text-3);
-    transition: color 0.15s var(--ease);
-  }
-
-  .back:hover {
-    color: var(--text);
-  }
-
-  h1 {
-    margin-top: 16px;
-    font-size: clamp(1.5rem, 4vw, 2.25rem);
-    letter-spacing: -0.02em;
-  }
-
   .game {
     display: flex;
     align-items: flex-start;
     gap: 24px;
-    margin-top: 24px;
   }
 
   /* The board is sized from the viewport height so the whole well stays on screen. */
@@ -113,37 +81,6 @@ const game = GAMES.find((g) => g.slug === 'tetris')!;
     aspect-ratio: 1 / 2;
   }
 
-  .overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 16px;
-    text-align: center;
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
-    backdrop-filter: blur(2px);
-  }
-
-  .overlay[hidden] {
-    display: none;
-  }
-
-  .ov-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-  }
-
-  .ov-sub {
-    margin: 0 0 8px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text-2);
-  }
-
   .side {
     display: flex;
     flex-direction: column;
@@ -159,15 +96,11 @@ const game = GAMES.find((g) => g.slug === 'tetris')!;
     background: var(--surface);
   }
 
-  .lbl,
-  dt {
-    font-size: 12px;
-    color: var(--text-3);
-  }
-
   .lbl {
     display: block;
     margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--text-3);
   }
 
   .cv-next {
@@ -178,85 +111,14 @@ const game = GAMES.find((g) => g.slug === 'tetris')!;
     aspect-ratio: 2 / 1;
   }
 
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
-    margin: 0;
-  }
-
-  dd {
-    margin: 2px 0 0;
-    font: 500 18px/1.3 var(--mono);
-  }
-
-  .btn {
-    height: 36px;
-    padding: 0 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--r-md);
-    background: var(--surface);
-    color: var(--text);
-    font: 500 14px/1 var(--font);
-    cursor: pointer;
-    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
-  }
-
-  .btn:hover {
-    border-color: var(--text-3);
-  }
-
-  .btn.primary {
-    background: var(--text);
-    border-color: var(--text);
-    color: var(--bg);
-  }
-
-  .btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .keys {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-3);
-  }
-
-  kbd {
-    display: inline-block;
-    min-width: 20px;
-    margin-right: 4px;
-    padding: 1px 5px;
-    border: 1px solid var(--line-strong);
-    border-radius: 4px;
-    background: var(--surface);
-    color: var(--text-2);
-    font: 500 11px/1.5 var(--mono);
-    text-align: center;
-  }
-
   .touch {
     display: none;
-  }
-
-  .note {
-    margin-top: 20px;
-    font-size: 12px;
-    color: var(--text-3);
   }
 
   /* Phones and tablets get on-screen buttons and leave room for them under the board. */
   @media (pointer: coarse) {
     .board-wrap {
       --room: 330px;
-    }
-    .keys {
-      display: none;
     }
     .touch {
       display: grid;
@@ -289,25 +151,21 @@ const game = GAMES.find((g) => g.slug === 'tetris')!;
   }
 
   @media (max-width: 560px) {
-    h1 {
-      margin-top: 8px;
-    }
     .game {
       gap: 12px;
-      margin-top: 16px;
     }
     .side {
       width: 6rem;
       gap: 10px;
     }
-    .keys {
+    .g-keys {
       display: none;
     }
-    .stats {
+    .g-stats {
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;
     }
-    dd {
+    .g-stats dd {
       font-size: 16px;
     }
   }

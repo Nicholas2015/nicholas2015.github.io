@@ -1,0 +1,268 @@
+---
+// Shell for the games: back link, title, the game itself, and links to the others.
+import BaseLayout from './BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import { GAMES, type GameSlug } from '../lib/games';
+
+interface Props {
+  slug: GameSlug;
+}
+
+const { slug } = Astro.props;
+const game = GAMES.find((g) => g.slug === slug)!;
+const others = GAMES.filter((g) => g.slug !== slug);
+---
+
+<BaseLayout title={game.name} description={game.tagline}>
+  <div class="container gm">
+    <a class="back arrow-link" href="/play/"><Icon name="arrowLeft" size={16} /> 全部游戏</a>
+    <h1>{game.name}</h1>
+
+    <div class="gm-body">
+      <slot />
+    </div>
+
+    <p class="gm-note">成绩只保存在这个浏览器里</p>
+
+    <nav class="gm-others" aria-label="其他游戏">
+      <h2>其他游戏</h2>
+      <ul>
+        {others.map((g) => (
+          <li>
+            <a href={`/play/${g.slug}/`}>
+              <span class="n">{g.name}</span>
+              <span class="d">{g.tagline}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</BaseLayout>
+
+<style>
+  .gm {
+    padding-top: clamp(24px, 5vw, 48px);
+  }
+
+  .back {
+    font-size: 14px;
+    color: var(--text-3);
+    transition: color 0.15s var(--ease);
+  }
+
+  .back:hover {
+    color: var(--text);
+  }
+
+  h1 {
+    margin-top: 16px;
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .gm-body {
+    margin-top: 24px;
+  }
+
+  .gm-note {
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  .gm-others {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+
+  .gm-others h2 {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--text-3);
+  }
+
+  .gm-others ul {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: 8px 24px;
+  }
+
+  .gm-others a {
+    display: block;
+    padding: 12px;
+    margin: 0 -12px;
+    border-radius: var(--r-md);
+    transition: background-color 0.15s var(--ease);
+  }
+
+  .gm-others a:hover {
+    background: var(--bg-sunk);
+  }
+
+  .gm-others .n {
+    display: block;
+    font-weight: 500;
+  }
+
+  .gm-others .d {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  @media (max-width: 560px) {
+    h1 {
+      margin-top: 8px;
+    }
+    .gm-body {
+      margin-top: 16px;
+    }
+  }
+
+  /* Shared pieces every game uses. Global so each game page can use them. */
+  :global(.g-btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font: 500 14px/1 var(--font);
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+  }
+
+  :global(.g-btn:hover) {
+    border-color: var(--text-3);
+  }
+
+  :global(.g-btn.primary) {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--bg);
+  }
+
+  :global(.g-btn:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  :global(.g-seg) {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: var(--r-md);
+    background: var(--bg-sunk);
+    border: 1px solid var(--line);
+  }
+
+  :global(.g-seg button) {
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-2);
+    font: 400 13px/1 var(--font);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  :global(.g-seg button[aria-pressed='true']) {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Start, pause and game-over card laid over the board. */
+  :global(.g-overlay) {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(2px);
+  }
+
+  :global(.g-overlay[hidden]) {
+    display: none;
+  }
+
+  :global(.g-ov-title) {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  :global(.g-ov-sub) {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+
+  :global(.g-ov-sub:empty) {
+    display: none;
+  }
+
+  :global(.g-stats) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin: 0;
+  }
+
+  :global(.g-stats dt) {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  :global(.g-stats dd) {
+    margin: 2px 0 0;
+    font: 500 18px/1.3 var(--mono);
+  }
+
+  :global(.g-keys) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  :global(.g-keys kbd) {
+    display: inline-block;
+    min-width: 20px;
+    margin-right: 4px;
+    padding: 1px 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text-2);
+    font: 500 11px/1.5 var(--mono);
+    text-align: center;
+  }
+
+  @media (pointer: coarse) {
+    :global(.g-keys) {
+      display: none;
+    }
+  }
+</style>

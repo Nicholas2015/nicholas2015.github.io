@@ -1,0 +1,602 @@
+---
+import GameLayout from '../../layouts/GameLayout.astro';
+---
+
+<GameLayout slug="minesweeper">
+  <div class="ms">
+    <div class="bar">
+      <div class="g-seg" role="group" aria-label="难度" data-levels>
+        <button type="button" data-level="easy" aria-pressed="true">初级</button>
+        <button type="button" data-level="medium" aria-pressed="false">中级</button>
+        <button type="button" data-level="hard" aria-pressed="false">高级</button>
+      </div>
+      <div class="g-seg mode" role="group" aria-label="点击时" data-modes>
+        <button type="button" data-mode="dig" aria-pressed="true">挖开</button>
+        <button type="button" data-mode="flag" aria-pressed="false">插旗</button>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" class="g-btn" data-restart>重新开始</button>
+    </div>
+
+    <div class="info">
+      <span class="chip"><span class="ic flag" aria-hidden="true"></span><span class="num" data-left>10</span><span class="sr"> 颗雷未标记</span></span>
+      <span class="chip"><span class="ic clock" aria-hidden="true"></span><span class="num" data-time>0</span> 秒</span>
+      <span class="best" data-best></span>
+    </div>
+
+    <div class="wrap" data-wrap>
+      <div class="grid" data-grid role="grid" aria-label="雷区"></div>
+    </div>
+
+    <p class="status" data-status aria-live="polite"></p>
+
+    <p class="hint">
+      <span class="k">左键挖开，右键插旗。点已经翻开的数字，周围旗子数量够了会自动翻开其余格子。</span>
+      <span class="t">点一下挖开，长按插旗，也可以切换到"插旗"模式。点已经翻开的数字可以自动翻开周围。</span>
+    </p>
+  </div>
+</GameLayout>
+
+<style>
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+
+  .mode {
+    display: none;
+  }
+
+  .info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin: 16px 0 12px;
+    font-size: 14px;
+    color: var(--text-2);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chip .num {
+    min-width: 2ch;
+    font: 500 16px/1 var(--mono);
+    color: var(--text);
+  }
+
+  .best {
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ic {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+  }
+
+  .ic.flag {
+    background: linear-gradient(var(--text-2), var(--text-2)) 2px 0 / 1.5px 14px no-repeat;
+    position: relative;
+  }
+
+  .ic.flag::after {
+    content: '';
+    position: absolute;
+    left: 3.5px;
+    top: 1px;
+    border-left: 9px solid #c45a45;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+  }
+
+  .ic.clock {
+    border: 1.5px solid var(--text-2);
+    border-radius: 50%;
+    background:
+      linear-gradient(var(--text-2), var(--text-2)) 50% 2px / 1.5px 4.5px no-repeat,
+      linear-gradient(var(--text-2), var(--text-2)) 5.5px 5px / 3.5px 1.5px no-repeat;
+  }
+
+  /* The hard board can be wider than a phone, so the field scrolls sideways instead of shrinking cells to nothing. */
+  .wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .grid {
+    --cell: 30px;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--cell));
+    grid-auto-rows: var(--cell);
+    gap: 2px;
+    width: max-content;
+    padding: 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+    background: var(--code-bg);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+  }
+
+  .grid :global(button) {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: var(--surface);
+    box-shadow: inset 0 -2px 0 var(--line-strong);
+    color: var(--text);
+    font: 700 calc(var(--cell) * 0.52) / 1 var(--mono);
+    cursor: pointer;
+  }
+
+  .grid :global(button:hover) {
+    background: color-mix(in srgb, var(--surface) 70%, var(--accent-soft));
+  }
+
+  .grid :global(button:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .grid :global(button[data-s='open']),
+  .grid :global(button[data-s='mine']),
+  .grid :global(button[data-s='boom']) {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--line);
+    cursor: default;
+  }
+
+  .grid :global(button[data-s='open'][data-n]) {
+    cursor: pointer;
+  }
+
+  .grid :global(button[data-s='boom']) {
+    background: color-mix(in srgb, #c45a45 45%, transparent);
+  }
+
+  .grid :global(button[data-s='wrong']) {
+    background: color-mix(in srgb, #c45a45 14%, var(--surface));
+  }
+
+  .grid :global([data-n='1']) { color: #4a76b8; }
+  .grid :global([data-n='2']) { color: #4f8f4c; }
+  .grid :global([data-n='3']) { color: #c45a45; }
+  .grid :global([data-n='4']) { color: #7b58a6; }
+  .grid :global([data-n='5']) { color: #a8642c; }
+  .grid :global([data-n='6']) { color: #2f8a8a; }
+  .grid :global([data-n='7']) { color: var(--text); }
+  .grid :global([data-n='8']) { color: var(--text-3); }
+
+  :global(:root[data-theme='dark']) .grid :global([data-n='1']) { color: #7ea6e0; }
+  :global(:root[data-theme='dark']) .grid :global([data-n='2']) { color: #85c182; }
+  :global(:root[data-theme='dark']) .grid :global([data-n='3']) { color: #e8846f; }
+  :global(:root[data-theme='dark']) .grid :global([data-n='4']) { color: #b48fdc; }
+  :global(:root[data-theme='dark']) .grid :global([data-n='5']) { color: #dd9a5e; }
+  :global(:root[data-theme='dark']) .grid :global([data-n='6']) { color: #6cc2c2; }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .grid :global([data-n='1']) { color: #7ea6e0; }
+    :global(:root:not([data-theme='light'])) .grid :global([data-n='2']) { color: #85c182; }
+    :global(:root:not([data-theme='light'])) .grid :global([data-n='3']) { color: #e8846f; }
+    :global(:root:not([data-theme='light'])) .grid :global([data-n='4']) { color: #b48fdc; }
+    :global(:root:not([data-theme='light'])) .grid :global([data-n='5']) { color: #dd9a5e; }
+    :global(:root:not([data-theme='light'])) .grid :global([data-n='6']) { color: #6cc2c2; }
+  }
+
+  /* Flag and mine are drawn in CSS so they look the same on every system, unlike emoji. */
+  .grid :global(button[data-s='flag'])::after,
+  .grid :global(button[data-s='wrong'])::after {
+    content: '';
+    width: 42%;
+    height: 50%;
+    /* Pole on the left in the text color, red pennant to its right. */
+    background: linear-gradient(to right, var(--text-2) 0 14%, #c45a45 14%);
+    clip-path: polygon(0 0, 14% 0, 100% 30%, 14% 60%, 14% 100%, 0 100%);
+  }
+
+  .grid :global(button[data-s='mine'])::after,
+  .grid :global(button[data-s='boom'])::after {
+    content: '';
+    width: 46%;
+    height: 46%;
+    border-radius: 50%;
+    background: var(--text);
+    box-shadow: 0 0 0 calc(var(--cell) * 0.05) color-mix(in srgb, var(--text) 30%, transparent);
+  }
+
+  .grid :global(button[data-s='wrong'])::before {
+    content: '';
+    position: absolute;
+    width: 60%;
+    height: 2px;
+    background: #c45a45;
+    rotate: 45deg;
+  }
+
+  .grid :global(button[data-s='wrong']) {
+    position: relative;
+  }
+
+  .status {
+    min-height: 24px;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--text-2);
+  }
+
+  .status.win {
+    color: color-mix(in srgb, #2f8a5b 85%, var(--text));
+  }
+
+  .status.lose {
+    color: color-mix(in srgb, #c2410c 85%, var(--text));
+  }
+
+  .hint {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-3);
+  }
+
+  .hint .t {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .mode {
+      display: inline-flex;
+    }
+    .hint .k {
+      display: none;
+    }
+    .hint .t {
+      display: inline;
+    }
+  }
+</style>
+
+<script>
+  type Level = 'easy' | 'medium' | 'hard';
+  const LEVELS: Record<Level, { cols: number; rows: number; mines: number; name: string }> = {
+    easy: { cols: 9, rows: 9, mines: 10, name: '初级' },
+    medium: { cols: 16, rows: 16, mines: 40, name: '中级' },
+    hard: { cols: 30, rows: 16, mines: 99, name: '高级' },
+  };
+  const LONG_PRESS = 380;
+  const LEVEL_KEY = 'play:minesweeper:level';
+  const bestKey = (l: Level) => `play:minesweeper:best:${l}`;
+
+  // Cell states
+  const HIDDEN = 0;
+  const OPEN = 1;
+  const FLAG = 2;
+
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const gridEl = $<HTMLElement>('[data-grid]');
+  const wrap = $<HTMLElement>('[data-wrap]');
+  const leftEl = $<HTMLElement>('[data-left]');
+  const timeEl = $<HTMLElement>('[data-time]');
+  const bestEl = $<HTMLElement>('[data-best]');
+  const statusEl = $<HTMLElement>('[data-status]');
+  const coarse = matchMedia('(pointer: coarse)');
+
+  const store = {
+    get: (k: string) => {
+      try {
+        return localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    set: (k: string, v: string) => {
+      try {
+        localStorage.setItem(k, v);
+      } catch {}
+    },
+  };
+
+  let level: Level = (Object.keys(LEVELS) as Level[]).includes(store.get(LEVEL_KEY) as Level)
+    ? (store.get(LEVEL_KEY) as Level)
+    : 'easy';
+  let mode: 'dig' | 'flag' = 'dig';
+  let cols = 9;
+  let rows = 9;
+  let mines = 10;
+  let mine = new Uint8Array(0);
+  let adj = new Uint8Array(0);
+  let state = new Uint8Array(0);
+  let cells: HTMLButtonElement[] = [];
+  let placed = false;
+  let done = false;
+  let opened = 0;
+  let flags = 0;
+  let t0 = 0;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  const neighbors = (i: number) => {
+    const x = i % cols;
+    const y = (i - x) / cols;
+    const out: number[] = [];
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) out.push(ny * cols + nx);
+      }
+    }
+    return out;
+  };
+
+  // Mines go down on the first click, away from that cell and its neighbors, so the first move is always safe and opens an area.
+  const layMines = (first: number) => {
+    const banned = new Set([first, ...neighbors(first)]);
+    const pool = [...Array(cols * rows).keys()].filter((i) => !banned.has(i));
+    for (let k = 0; k < mines; k++) {
+      const j = k + Math.floor(Math.random() * (pool.length - k));
+      [pool[k], pool[j]] = [pool[j], pool[k]];
+      mine[pool[k]] = 1;
+    }
+    for (let i = 0; i < mine.length; i++) adj[i] = neighbors(i).reduce((n, j) => n + mine[j], 0);
+    placed = true;
+    t0 = performance.now();
+    timer = setInterval(tick, 250);
+  };
+
+  const elapsed = () => (placed ? (performance.now() - t0) / 1000 : 0);
+  const tick = () => {
+    timeEl.textContent = String(Math.min(999, Math.floor(elapsed())));
+  };
+
+  const paint = (i: number, look?: 'mine' | 'boom' | 'wrong') => {
+    const b = cells[i];
+    const s = look ?? (state[i] === OPEN ? 'open' : state[i] === FLAG ? 'flag' : 'hidden');
+    b.dataset.s = s;
+    if (s === 'open' && adj[i]) {
+      b.dataset.n = String(adj[i]);
+      b.textContent = String(adj[i]);
+    } else {
+      delete b.dataset.n;
+      b.textContent = '';
+    }
+  };
+
+  const showLeft = () => {
+    leftEl.textContent = String(mines - flags);
+  };
+
+  const showBest = () => {
+    const ms = Number(store.get(bestKey(level)));
+    bestEl.textContent = ms ? `${LEVELS[level].name}最好 ${(ms / 1000).toFixed(1)} 秒` : '';
+  };
+
+  const stopTimer = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
+
+  const lose = (hit: number) => {
+    done = true;
+    stopTimer();
+    for (let i = 0; i < mine.length; i++) {
+      if (mine[i] && state[i] !== FLAG) paint(i, i === hit ? 'boom' : 'mine');
+      else if (!mine[i] && state[i] === FLAG) paint(i, 'wrong');
+    }
+    statusEl.className = 'status lose';
+    statusEl.textContent = '踩到雷了。点"重新开始"再来一局';
+  };
+
+  const win = () => {
+    done = true;
+    stopTimer();
+    const ms = Math.round(elapsed() * 1000);
+    timeEl.textContent = String(Math.min(999, Math.floor(ms / 1000)));
+    for (let i = 0; i < mine.length; i++) {
+      if (mine[i] && state[i] !== FLAG) {
+        state[i] = FLAG;
+        paint(i);
+      }
+    }
+    flags = mines;
+    showLeft();
+    const prev = Number(store.get(bestKey(level)));
+    const record = !prev || ms < prev;
+    if (record) store.set(bestKey(level), String(ms));
+    showBest();
+    statusEl.className = 'status win';
+    statusEl.textContent = `扫完了，用时 ${(ms / 1000).toFixed(1)} 秒${record ? '，新纪录' : ''}`;
+  };
+
+  const open = (start: number) => {
+    if (state[start] !== HIDDEN) return;
+    if (!placed) layMines(start);
+    if (mine[start]) return lose(start);
+    // Opening a zero spreads to its neighbors; done with a stack so big empty areas don't recurse deeply.
+    const stack = [start];
+    while (stack.length) {
+      const i = stack.pop()!;
+      if (state[i] !== HIDDEN || mine[i]) continue;
+      state[i] = OPEN;
+      opened++;
+      paint(i);
+      if (!adj[i]) for (const j of neighbors(i)) if (state[j] === HIDDEN) stack.push(j);
+    }
+    if (opened === cols * rows - mines) win();
+  };
+
+  // Clicking a number whose flags are all placed opens the rest of its neighbors.
+  const chord = (i: number) => {
+    if (state[i] !== OPEN || !adj[i]) return;
+    const ns = neighbors(i);
+    if (ns.filter((j) => state[j] === FLAG).length !== adj[i]) return;
+    for (const j of ns) {
+      if (done) return;
+      if (state[j] === HIDDEN) open(j);
+    }
+  };
+
+  const toggleFlag = (i: number) => {
+    if (state[i] === OPEN) return;
+    state[i] = state[i] === FLAG ? HIDDEN : FLAG;
+    flags += state[i] === FLAG ? 1 : -1;
+    paint(i);
+    showLeft();
+  };
+
+  // Fit cells to the space; the hard board stands upright on narrow screens so it needs less sideways scrolling.
+  const sizeCells = () => {
+    const avail = wrap.clientWidth - 18;
+    const min = coarse.matches ? 30 : 22;
+    const size = Math.max(min, Math.min(34, Math.floor((avail + 2) / cols) - 2));
+    gridEl.style.setProperty('--cell', `${size}px`);
+  };
+
+  const newGame = () => {
+    stopTimer();
+    const L = LEVELS[level];
+    const narrow = wrap.clientWidth < L.cols * 26;
+    cols = L.cols > L.rows && narrow ? L.rows : L.cols;
+    rows = L.cols > L.rows && narrow ? L.cols : L.rows;
+    mines = L.mines;
+    const n = cols * rows;
+    mine = new Uint8Array(n);
+    adj = new Uint8Array(n);
+    state = new Uint8Array(n);
+    placed = done = false;
+    opened = flags = 0;
+
+    gridEl.style.setProperty('--cols', String(cols));
+    gridEl.setAttribute('aria-rowcount', String(rows));
+    gridEl.setAttribute('aria-colcount', String(cols));
+    const frag = document.createDocumentFragment();
+    cells = Array.from({ length: n }, (_, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.i = String(i);
+      b.dataset.s = 'hidden';
+      b.setAttribute('aria-label', `第 ${Math.floor(i / cols) + 1} 行第 ${(i % cols) + 1} 列`);
+      frag.append(b);
+      return b;
+    });
+    gridEl.replaceChildren(frag);
+    sizeCells();
+    timeEl.textContent = '0';
+    showLeft();
+    showBest();
+    statusEl.className = 'status';
+    statusEl.textContent = '';
+  };
+
+  // ---- input ----
+
+  const idx = (e: Event) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button[data-i]');
+    return b ? Number(b.dataset.i) : -1;
+  };
+
+  let suppressClick = false;
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  let px = 0;
+  let py = 0;
+
+  gridEl.addEventListener('click', (e) => {
+    const i = idx(e);
+    if (i < 0 || done) return;
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    if (state[i] === OPEN) chord(i);
+    else if (mode === 'flag') toggleFlag(i);
+    else if (state[i] === HIDDEN) open(i);
+  });
+
+  gridEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const i = idx(e);
+    if (i < 0 || done) return;
+    // A touch long press also fires contextmenu on some browsers; the timer already handled it.
+    if (suppressClick) return;
+    if (state[i] === OPEN) chord(i);
+    else toggleFlag(i);
+  });
+
+  gridEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    const i = idx(e);
+    if (i < 0 || done) return;
+    suppressClick = false;
+    px = e.clientX;
+    py = e.clientY;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      if (state[i] === OPEN) return;
+      suppressClick = true;
+      toggleFlag(i);
+      navigator.vibrate?.(12);
+    }, LONG_PRESS);
+  });
+
+  const cancelPress = () => clearTimeout(pressTimer);
+  gridEl.addEventListener('pointerup', cancelPress);
+  gridEl.addEventListener('pointercancel', cancelPress);
+  gridEl.addEventListener('pointermove', (e) => {
+    if (Math.hypot(e.clientX - px, e.clientY - py) > 10) cancelPress();
+  });
+
+  const pressGroup = (sel: string, attr: string, value: string) => {
+    for (const b of document.querySelectorAll<HTMLButtonElement>(`${sel} button`)) {
+      b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value));
+    }
+  };
+
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-level]')) {
+    b.addEventListener('click', () => {
+      level = b.dataset.level as Level;
+      store.set(LEVEL_KEY, level);
+      pressGroup('[data-levels]', 'data-level', level);
+      newGame();
+    });
+  }
+
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
+    b.addEventListener('click', () => {
+      mode = b.dataset.mode as 'dig' | 'flag';
+      pressGroup('[data-modes]', 'data-mode', mode);
+    });
+  }
+
+  $('[data-restart]').addEventListener('click', newGame);
+  new ResizeObserver(sizeCells).observe(wrap);
+
+  pressGroup('[data-levels]', 'data-level', level);
+  newGame();
+</script>

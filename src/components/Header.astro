@@ -6,7 +6,6 @@ import { SITE } from '../consts';
 const nav = [
   { href: '/archives/', label: '文章', match: ['/archives', '/20', '/categories'] },
   { href: '/tools/', label: '小工具', match: ['/tools'] },
-  { href: '/play/', label: '休闲', match: ['/play'] },
   { href: '/tags/', label: '标签', match: ['/tags'] },
   { href: '/about/', label: '关于', match: ['/about'] },
 ];
@@ -172,7 +171,7 @@ const isActive = (match: string[]) => match.some((m) => path.startsWith(m));
     .brand span {
       display: none;
     }
-    /* Five labels no longer fit at 360px; let the row scroll instead of clipping. */
+    /* Four labels no longer fit at 360px; let the row scroll instead of clipping. */
     nav {
       overflow-x: auto;
       scrollbar-width: none;

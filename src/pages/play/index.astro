@@ -1,0 +1,79 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
+import { GAMES } from '../../lib/games';
+---
+
+<BaseLayout title="休闲" description="写代码累了，在浏览器里玩一局">
+  <div class="container">
+    <header class="page-head">
+      <h1 class="rise">休闲</h1>
+      <p class="rise rise-2">写代码累了，在浏览器里玩一局</p>
+    </header>
+
+    <ul class="games">
+      {GAMES.map((g) => (
+        <li>
+          <a href={`/play/${g.slug}/`}>
+            <span class="n">{g.name}</span>
+            <span class="d">{g.tagline}</span>
+            <span class="go"><Icon name="arrowRight" size={16} /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</BaseLayout>
+
+<style>
+  .games {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: 12px;
+  }
+
+  .games a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100%;
+    padding: 18px 48px 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  }
+
+  .games a:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  .n {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .d {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+
+  .go {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    color: var(--text-3);
+    transition: transform 0.15s var(--ease), color 0.15s var(--ease);
+  }
+
+  .games a:hover .go {
+    color: var(--text);
+    transform: translateX(2px);
+  }
+</style>

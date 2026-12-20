@@ -116,6 +116,20 @@ const md = (p: Post) => formatDate(p.data.date).slice(5);
     </div>
   </section>
 
+  <section class="container play-strip" aria-label="休闲">
+    <a class="play-link" href="/play/tetris/">
+      <span class="blocks" aria-hidden="true">
+        {/* A T piece resting on a red stub and a yellow O, like the bottom of a well. */}
+        {['b2', 'b2', 'b2', '', 'b3', 'b2', 'b1', 'b1', 'b3', 'b3', 'b1', 'b1'].map((c) => <i class={c || undefined} />)}
+      </span>
+      <span class="pl-text">
+        <span class="pl-k">休闲</span>
+        <span class="pl-d">写代码累了，玩一局俄罗斯方块</span>
+      </span>
+      <span class="pl-go"><Icon name="arrowRight" size={16} /></span>
+    </a>
+  </section>
+
   <section class="container block">
     <div class="block-head">
       <h2>按方向读</h2>
@@ -582,6 +596,73 @@ const md = (p: Post) => formatDate(p.data.date).slice(5);
 
   .compact a:hover .t {
     color: var(--accent);
+  }
+
+  /* Casual corner: one quiet row after the latest posts, linking straight to the game. */
+  .play-strip {
+    padding-top: 48px;
+  }
+
+  .play-link {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  }
+
+  .play-link:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* A few tetromino cells drawn in CSS, no image or script. */
+  .blocks {
+    display: grid;
+    grid-template-columns: repeat(4, 7px);
+    grid-auto-rows: 7px;
+    gap: 2px;
+    flex: none;
+  }
+
+  .blocks i {
+    border-radius: 2px;
+  }
+
+  .blocks .b0 { background: #3f9aa6; }
+  .blocks .b1 { background: #d0a73a; }
+  .blocks .b2 { background: #9a6bb0; }
+  .blocks .b3 { background: #c45a45; }
+
+  .pl-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pl-k {
+    font-weight: 500;
+  }
+
+  .pl-d {
+    font-size: 14px;
+    color: var(--text-2);
+  }
+
+  .pl-go {
+    color: var(--text-3);
+    transition: transform 0.15s var(--ease), color 0.15s var(--ease);
+  }
+
+  .play-link:hover .pl-go {
+    color: var(--text);
+    transform: translateX(2px);
   }
 
   /* Topics: one row of tabs, one list. The list keeps the same height whichever tab is open. */

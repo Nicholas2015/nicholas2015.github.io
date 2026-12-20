@@ -1,0 +1,936 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
+import { GAMES } from '../../lib/games';
+
+const game = GAMES.find((g) => g.slug === 'tetris')!;
+---
+
+<BaseLayout title={game.name} description={game.tagline}>
+  <div class="container tt">
+    <a class="back arrow-link" href="/play/"><Icon name="arrowLeft" size={16} /> 全部游戏</a>
+    <h1>{game.name}</h1>
+
+    <div class="game">
+      <div class="board-wrap">
+        <canvas data-board aria-label="游戏区域" role="img"></canvas>
+        <div class="overlay" data-overlay>
+          <p class="ov-title" data-ov-title>准备好了吗</p>
+          <p class="ov-sub" data-ov-sub></p>
+          <button type="button" class="btn primary" data-primary>开始游戏</button>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="box">
+          <span class="lbl">下一个</span>
+          <canvas class="cv-next" data-next></canvas>
+        </div>
+        <div class="box">
+          <span class="lbl">暂存</span>
+          <canvas class="cv-hold" data-hold></canvas>
+        </div>
+        <dl class="stats">
+          <div><dt>得分</dt><dd class="num" data-score>0</dd></div>
+          <div><dt>等级</dt><dd class="num" data-level>1</dd></div>
+          <div><dt>行数</dt><dd class="num" data-lines>0</dd></div>
+          <div><dt>最高</dt><dd class="num" data-best>0</dd></div>
+        </dl>
+        <button type="button" class="btn" data-pause disabled>暂停</button>
+        <ul class="keys">
+          <li><kbd>←</kbd><kbd>→</kbd> 移动</li>
+          <li><kbd>↑</kbd><kbd>X</kbd> 顺时针转</li>
+          <li><kbd>Z</kbd> 逆时针转</li>
+          <li><kbd>↓</kbd> 加速下落</li>
+          <li><kbd>空格</kbd> 直接落到底</li>
+          <li><kbd>C</kbd><kbd>Shift</kbd> 暂存</li>
+          <li><kbd>P</kbd><kbd>Esc</kbd> 暂停</li>
+        </ul>
+      </aside>
+    </div>
+
+    <div class="touch" aria-label="触屏操作">
+      <button type="button" data-act="hold">暂存</button>
+      <button type="button" data-act="cw" aria-label="旋转">↻</button>
+      <button type="button" data-act="drop">落到底</button>
+      <button type="button" data-act="left" aria-label="左移">←</button>
+      <button type="button" data-act="soft" aria-label="加速下落">↓</button>
+      <button type="button" data-act="right" aria-label="右移">→</button>
+    </div>
+
+    <p class="note">最高分只保存在这个浏览器里</p>
+  </div>
+</BaseLayout>
+
+<style>
+  .tt {
+    padding-top: clamp(24px, 5vw, 48px);
+  }
+
+  .back {
+    font-size: 14px;
+    color: var(--text-3);
+    transition: color 0.15s var(--ease);
+  }
+
+  .back:hover {
+    color: var(--text);
+  }
+
+  h1 {
+    margin-top: 16px;
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    letter-spacing: -0.02em;
+  }
+
+  .game {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  /* The board is sized from the viewport height so the whole well stays on screen. */
+  .board-wrap {
+    --room: 220px;
+    position: relative;
+    flex: 0 1 auto;
+    min-width: 0;
+    width: clamp(180px, calc((100vh - var(--room)) / 2), 320px);
+    width: clamp(180px, calc((100svh - var(--room)) / 2), 320px);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+    background: var(--code-bg);
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+  }
+
+  [data-board] {
+    aspect-ratio: 1 / 2;
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    text-align: center;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(2px);
+  }
+
+  .overlay[hidden] {
+    display: none;
+  }
+
+  .ov-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .ov-sub {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 14px;
+    width: 9rem;
+  }
+
+  .box {
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+
+  .lbl,
+  dt {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  .lbl {
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .cv-next {
+    aspect-ratio: 4 / 5;
+  }
+
+  .cv-hold {
+    aspect-ratio: 2 / 1;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin: 0;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font: 500 18px/1.3 var(--mono);
+  }
+
+  .btn {
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--text);
+    font: 500 14px/1 var(--font);
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+  }
+
+  .btn:hover {
+    border-color: var(--text-3);
+  }
+
+  .btn.primary {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--bg);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .keys {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 20px;
+    margin-right: 4px;
+    padding: 1px 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text-2);
+    font: 500 11px/1.5 var(--mono);
+    text-align: center;
+  }
+
+  .touch {
+    display: none;
+  }
+
+  .note {
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  /* Phones and tablets get on-screen buttons and leave room for them under the board. */
+  @media (pointer: coarse) {
+    .board-wrap {
+      --room: 330px;
+    }
+    .keys {
+      display: none;
+    }
+    .touch {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      max-width: 30rem;
+      margin-top: 16px;
+    }
+    .touch button {
+      height: 52px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-lg);
+      background: var(--surface);
+      color: var(--text);
+      font: 500 15px/1 var(--font);
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .touch button:active {
+      background: var(--bg-sunk);
+    }
+    .touch [data-act='left'],
+    .touch [data-act='right'],
+    .touch [data-act='soft'],
+    .touch [data-act='cw'] {
+      font-size: 22px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    h1 {
+      margin-top: 8px;
+    }
+    .game {
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .side {
+      width: 6rem;
+      gap: 10px;
+    }
+    .keys {
+      display: none;
+    }
+    .stats {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    dd {
+      font-size: 16px;
+    }
+  }
+</style>
+
+<script>
+  type Kind = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
+  type Cell = Kind | null;
+  type Piece = { kind: Kind; rot: number; x: number; y: number };
+  type Act = 'left' | 'right' | 'soft' | 'cw' | 'ccw' | 'drop' | 'hold' | 'pause';
+
+  // 10 x 20 visible well, with two hidden rows on top where pieces spawn.
+  const COLS = 10;
+  const ROWS = 22;
+  const HIDDEN = 2;
+  const DAS = 160; // ms before a held sideways key starts repeating
+  const ARR = 45; // ms between repeats once it does
+  const SOFT = 35; // ms per row while soft dropping
+  const LOCK = 500; // ms a grounded piece waits before locking
+  const MAX_RESETS = 15; // moves on the ground that can postpone the lock
+  const LINE_SCORE = [0, 100, 300, 500, 800];
+  const BEST_KEY = 'play:tetris:best';
+
+  const KINDS: Kind[] = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+  // Mid-tone colors that read on both the light and the dark board.
+  const COLORS: Record<Kind, string> = {
+    I: '#3f9aa6',
+    O: '#d0a73a',
+    T: '#9a6bb0',
+    S: '#5f9c5c',
+    Z: '#c45a45',
+    J: '#4a76b8',
+    L: '#d38a43',
+  };
+
+  // Spawn shapes in their SRS boxes; rotating the box gives the other three SRS states.
+  const SHAPES: Record<Kind, number[][]> = {
+    I: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
+    O: [[1, 1], [1, 1]],
+    T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]],
+    S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]],
+    Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]],
+    J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
+    L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]],
+  };
+  const rotCW = (m: number[][]) => m[0].map((_, c) => m.map((row) => row[c]).reverse());
+  const toCells = (m: number[][]) =>
+    m.flatMap((row, y) => row.flatMap((v, x) => (v ? [[x, y] as [number, number]] : [])));
+  const ROT = Object.fromEntries(
+    KINDS.map((k) => {
+      const states = [SHAPES[k]];
+      for (let i = 1; i < 4; i++) states.push(rotCW(states[i - 1]));
+      return [k, states.map(toCells)];
+    }),
+  ) as Record<Kind, [number, number][][]>;
+
+  // SRS wall kicks, keyed "from-to". Offsets use y-up like the spec, so they are negated when applied.
+  type Kicks = Record<string, [number, number][]>;
+  const KICKS: Kicks = {
+    '01': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    '10': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+    '12': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+    '21': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    '23': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+    '32': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+    '30': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+    '03': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+  };
+  const KICKS_I: Kicks = {
+    '01': [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+    '10': [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+    '12': [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+    '21': [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+    '23': [[0, 0], [2, 0], [-1, 0], [2, 1], [-1, -2]],
+    '32': [[0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]],
+    '30': [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]],
+    '03': [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]],
+  };
+
+  const KEYMAP: Record<string, Act> = {
+    ArrowLeft: 'left',
+    ArrowRight: 'right',
+    ArrowDown: 'soft',
+    ArrowUp: 'cw',
+    KeyX: 'cw',
+    KeyZ: 'ccw',
+    Space: 'drop',
+    KeyC: 'hold',
+    ShiftLeft: 'hold',
+    ShiftRight: 'hold',
+    KeyP: 'pause',
+    Escape: 'pause',
+  };
+
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+  const boardCv = $<HTMLCanvasElement>('[data-board]');
+  const nextCv = $<HTMLCanvasElement>('[data-next]');
+  const holdCv = $<HTMLCanvasElement>('[data-hold]');
+  const overlay = $<HTMLElement>('[data-overlay]');
+  const ovTitle = $<HTMLElement>('[data-ov-title]');
+  const ovSub = $<HTMLElement>('[data-ov-sub]');
+  const primaryBtn = $<HTMLButtonElement>('[data-primary]');
+  const pauseBtn = $<HTMLButtonElement>('[data-pause]');
+  const out = {
+    score: $<HTMLElement>('[data-score]'),
+    level: $<HTMLElement>('[data-level]'),
+    lines: $<HTMLElement>('[data-lines]'),
+    best: $<HTMLElement>('[data-best]'),
+  };
+  const coarse = matchMedia('(pointer: coarse)');
+
+  const emptyRow = () => Array<Cell>(COLS).fill(null);
+  let board: Cell[][] = Array.from({ length: ROWS }, emptyRow);
+  let cur: Piece | null = null;
+  let queue: Kind[] = [];
+  let hold: Kind | null = null;
+  let holdUsed = false;
+  let score = 0;
+  let lines = 0;
+  let level = 1;
+  let state: 'idle' | 'playing' | 'paused' | 'over' = 'idle';
+  let dropT = 0;
+  let lockT = 0;
+  let lockResets = 0;
+  let lowestY = 0;
+  let soft = false;
+  let das = { dir: 0, t: 0, charged: false };
+  const held = new Set<Act>();
+  let best = 0;
+  try {
+    best = Number(localStorage.getItem(BEST_KEY)) || 0;
+  } catch {}
+
+  // ---- rules ----
+
+  const cellsOf = (p: Piece) => ROT[p.kind][p.rot].map(([cx, cy]) => [p.x + cx, p.y + cy] as const);
+  const fits = (p: Piece) =>
+    cellsOf(p).every(([x, y]) => x >= 0 && x < COLS && y < ROWS && (y < 0 || !board[y][x]));
+  const grounded = (p: Piece) => !fits({ ...p, y: p.y + 1 });
+
+  // 7-bag: every run of seven pieces holds each shape once.
+  const refill = () => {
+    while (queue.length < 7) {
+      const bag = [...KINDS];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      queue.push(...bag);
+    }
+  };
+
+  const spawn = (kind: Kind) => {
+    const p: Piece = { kind, rot: 0, x: kind === 'O' ? 4 : 3, y: 0 };
+    dropT = lockT = lockResets = 0;
+    lowestY = p.y;
+    cur = p;
+    if (!fits(p)) gameOver();
+  };
+
+  const next = () => {
+    refill();
+    spawn(queue.shift()!);
+  };
+
+  const gravity = () => Math.max(1000 * Math.pow(0.8 - (level - 1) * 0.007, level - 1), 16);
+
+  // A sideways move or rotation on the ground restarts the lock timer, a limited number of times.
+  const nudged = () => {
+    if (lockT > 0) {
+      lockT = 0;
+      lockResets++;
+    }
+  };
+
+  const tryMove = (dx: number, dy: number) => {
+    if (!cur) return false;
+    const p = { ...cur, x: cur.x + dx, y: cur.y + dy };
+    if (!fits(p)) return false;
+    cur = p;
+    if (dy > 0) {
+      lockT = 0;
+      if (p.y > lowestY) {
+        lowestY = p.y;
+        lockResets = 0;
+      }
+    } else nudged();
+    return true;
+  };
+
+  const rotate = (dir: 1 | -1) => {
+    if (!cur || cur.kind === 'O') return;
+    const to = (cur.rot + dir + 4) % 4;
+    const table = cur.kind === 'I' ? KICKS_I : KICKS;
+    for (const [kx, ky] of table[`${cur.rot}${to}`]) {
+      const p = { ...cur, rot: to, x: cur.x + kx, y: cur.y - ky };
+      if (fits(p)) {
+        cur = p;
+        nudged();
+        return;
+      }
+    }
+  };
+
+  const lock = () => {
+    if (!cur) return;
+    let allHidden = true;
+    for (const [x, y] of cellsOf(cur)) {
+      if (y >= 0) board[y][x] = cur.kind;
+      if (y >= HIDDEN) allHidden = false;
+    }
+    cur = null;
+    if (allHidden) return gameOver();
+
+    const kept = board.filter((row) => row.some((c) => !c));
+    const cleared = ROWS - kept.length;
+    if (cleared) {
+      board = [...Array.from({ length: cleared }, emptyRow), ...kept];
+      score += LINE_SCORE[cleared] * level;
+      lines += cleared;
+      level = 1 + Math.floor(lines / 10);
+    }
+    holdUsed = false;
+    next();
+  };
+
+  const hardDrop = () => {
+    let n = 0;
+    while (tryMove(0, 1)) n++;
+    score += n * 2;
+    lock();
+  };
+
+  const swapHold = () => {
+    if (!cur || holdUsed) return;
+    const k = cur.kind;
+    holdUsed = true;
+    if (hold) {
+      const h = hold;
+      hold = k;
+      spawn(h);
+    } else {
+      hold = k;
+      next();
+    }
+  };
+
+  const press = (dir: -1 | 1) => {
+    tryMove(dir, 0);
+    das = { dir, t: 0, charged: false };
+  };
+
+  const release = (dir: -1 | 1) => {
+    if (das.dir !== dir) return;
+    const other: Act = dir === -1 ? 'right' : 'left';
+    das = held.has(other) ? { dir: -dir, t: 0, charged: false } : { dir: 0, t: 0, charged: false };
+  };
+
+  const doAct = (act: Act, down: boolean) => {
+    if (act === 'left' || act === 'right') {
+      const dir = act === 'left' ? -1 : 1;
+      if (down) {
+        held.add(act);
+        press(dir);
+      } else {
+        held.delete(act);
+        release(dir);
+      }
+      return;
+    }
+    if (act === 'soft') {
+      if (down && !soft && tryMove(0, 1)) score += 1;
+      if (down) dropT = 0;
+      soft = down;
+      return;
+    }
+    if (!down) return;
+    if (act === 'cw') rotate(1);
+    else if (act === 'ccw') rotate(-1);
+    else if (act === 'drop') hardDrop();
+    else if (act === 'hold') swapHold();
+    else if (act === 'pause') pause();
+  };
+
+  const step = (dt: number) => {
+    if (!cur) return;
+    if (das.dir) {
+      das.t += dt;
+      if (!das.charged && das.t >= DAS) {
+        das.charged = true;
+        das.t -= DAS;
+        tryMove(das.dir, 0);
+      }
+      while (das.charged && das.t >= ARR) {
+        das.t -= ARR;
+        if (!tryMove(das.dir, 0)) {
+          das.t = 0;
+          break;
+        }
+      }
+    }
+
+    const interval = soft ? Math.min(gravity(), SOFT) : gravity();
+    dropT += dt;
+    while (dropT >= interval) {
+      dropT -= interval;
+      if (!tryMove(0, 1)) {
+        dropT = 0;
+        break;
+      }
+      if (soft) score += 1;
+    }
+
+    if (cur && grounded(cur)) {
+      lockT += dt;
+      if (lockT >= LOCK || lockResets >= MAX_RESETS) lock();
+    }
+  };
+
+  // ---- game flow ----
+
+  let raf = 0;
+  let last = 0;
+  const loop = (now: number) => {
+    const dt = Math.min(now - last, 100);
+    last = now;
+    step(dt);
+    draw();
+    if (state === 'playing') raf = requestAnimationFrame(loop);
+  };
+  const run = () => {
+    cancelAnimationFrame(raf);
+    last = performance.now();
+    raf = requestAnimationFrame(loop);
+  };
+
+  const clearInput = () => {
+    soft = false;
+    held.clear();
+    das = { dir: 0, t: 0, charged: false };
+  };
+
+  const start = () => {
+    board = Array.from({ length: ROWS }, emptyRow);
+    queue = [];
+    hold = null;
+    holdUsed = false;
+    score = lines = 0;
+    level = 1;
+    clearInput();
+    state = 'playing';
+    next();
+    sync();
+    run();
+  };
+
+  const pause = () => {
+    if (state !== 'playing') return;
+    state = 'paused';
+    cancelAnimationFrame(raf);
+    clearInput();
+    sync();
+    draw();
+  };
+
+  const resume = () => {
+    if (state !== 'paused') return;
+    state = 'playing';
+    sync();
+    run();
+  };
+
+  function gameOver() {
+    state = 'over';
+    cancelAnimationFrame(raf);
+    clearInput();
+    if (score > best) {
+      best = score;
+      try {
+        localStorage.setItem(BEST_KEY, String(best));
+      } catch {}
+    }
+    sync();
+  }
+
+  const primary = () => {
+    if (state === 'paused') resume();
+    else start();
+  };
+
+  // Overlay, buttons and the score panel follow the state.
+  let newBest = false;
+  function sync() {
+    const touch = coarse.matches;
+    overlay.hidden = state === 'playing';
+    pauseBtn.disabled = state === 'idle' || state === 'over';
+    pauseBtn.textContent = state === 'paused' ? '继续' : '暂停';
+    if (state === 'playing') {
+      newBest = false;
+      // Keep keys away from the hidden button so Space and Enter only drive the game.
+      (document.activeElement as HTMLElement | null)?.blur?.();
+    } else if (state === 'idle') {
+      ovTitle.textContent = '准备好了吗';
+      ovSub.textContent = touch ? '用下方按钮操作' : '方向键移动和旋转，空格直接落到底';
+      primaryBtn.textContent = '开始游戏';
+    } else if (state === 'paused') {
+      ovTitle.textContent = '已暂停';
+      ovSub.textContent = touch ? '' : '按 P、Esc 或 Enter 继续';
+      primaryBtn.textContent = '继续';
+    } else {
+      newBest = score > 0 && score === best;
+      ovTitle.textContent = newBest ? '新纪录' : '游戏结束';
+      ovSub.textContent = `得分 ${score.toLocaleString('zh-CN')}，消除 ${lines} 行`;
+      primaryBtn.textContent = '再来一局';
+    }
+    showStats();
+  }
+
+  const shown = { score: '', level: '', lines: '', best: '' };
+  const showStats = () => {
+    const vals = {
+      score: score.toLocaleString('zh-CN'),
+      level: String(level),
+      lines: String(lines),
+      best: Math.max(best, score).toLocaleString('zh-CN'),
+    };
+    for (const k of Object.keys(vals) as (keyof typeof vals)[]) {
+      if (shown[k] !== vals[k]) out[k].textContent = shown[k] = vals[k];
+    }
+  };
+
+  // ---- drawing ----
+
+  let gridColor = 'rgba(0,0,0,0.08)';
+  const readTheme = () => {
+    gridColor = getComputedStyle(document.documentElement).getPropertyValue('--line').trim() || gridColor;
+  };
+
+  const fitCanvas = (c: HTMLCanvasElement) => {
+    const dpr = devicePixelRatio || 1;
+    const w = Math.round(c.clientWidth * dpr);
+    const h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+  };
+
+  const block = (ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string) => {
+    const pad = Math.max(1, s * 0.06);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x + pad, y + pad, s - pad * 2, s - pad * 2, s * 0.16);
+    else ctx.rect(x + pad, y + pad, s - pad * 2, s - pad * 2);
+    ctx.fill();
+  };
+
+  const ghostBlock = (ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string) => {
+    const w = Math.max(1, s * 0.08);
+    const pad = Math.max(1, s * 0.06) + w / 2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x + pad, y + pad, s - pad * 2, s - pad * 2, s * 0.14);
+    else ctx.rect(x + pad, y + pad, s - pad * 2, s - pad * 2);
+    ctx.stroke();
+  };
+
+  const drawBoard = () => {
+    const ctx = boardCv.getContext('2d')!;
+    const { width: W, height: H } = boardCv;
+    const s = W / COLS;
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < COLS; i++) {
+      const x = Math.round(i * s) + 0.5;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+    }
+    for (let i = 1; i < ROWS - HIDDEN; i++) {
+      const y = Math.round(i * s) + 0.5;
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+    }
+    ctx.stroke();
+
+    for (let y = HIDDEN; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const c = board[y][x];
+        if (c) block(ctx, x * s, (y - HIDDEN) * s, s, COLORS[c]);
+      }
+    }
+
+    if (!cur || state === 'over') return;
+    let gy = cur.y;
+    while (fits({ ...cur, y: gy + 1 })) gy++;
+    ctx.globalAlpha = 0.55;
+    for (const [x, y] of cellsOf({ ...cur, y: gy })) {
+      if (y >= HIDDEN) ghostBlock(ctx, x * s, (y - HIDDEN) * s, s, COLORS[cur.kind]);
+    }
+    ctx.globalAlpha = 1;
+    for (const [x, y] of cellsOf(cur)) {
+      if (y >= HIDDEN) block(ctx, x * s, (y - HIDDEN) * s, s, COLORS[cur.kind]);
+    }
+  };
+
+  // Draws a piece's spawn shape centered on (cx, cy).
+  const mini = (ctx: CanvasRenderingContext2D, kind: Kind, cx: number, cy: number, s: number) => {
+    const cells = ROT[kind][0];
+    const xs = cells.map(([x]) => x);
+    const ys = cells.map(([, y]) => y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const w = (Math.max(...xs) - minX + 1) * s;
+    const h = (Math.max(...ys) - minY + 1) * s;
+    for (const [x, y] of cells) {
+      block(ctx, cx - w / 2 + (x - minX) * s, cy - h / 2 + (y - minY) * s, s, COLORS[kind]);
+    }
+  };
+
+  const drawSide = () => {
+    const nctx = nextCv.getContext('2d')!;
+    const { width: NW, height: NH } = nextCv;
+    nctx.clearRect(0, 0, NW, NH);
+    const ns = Math.min(NW / 5, NH / 8);
+    queue.slice(0, 3).forEach((k, i) => mini(nctx, k, NW / 2, (NH * (i + 0.5)) / 3, ns));
+
+    const hctx = holdCv.getContext('2d')!;
+    const { width: HW, height: HH } = holdCv;
+    hctx.clearRect(0, 0, HW, HH);
+    if (hold) {
+      hctx.globalAlpha = holdUsed ? 0.35 : 1;
+      mini(hctx, hold, HW / 2, HH / 2, Math.min(HW / 5, HH / 3));
+      hctx.globalAlpha = 1;
+    }
+  };
+
+  function draw() {
+    drawBoard();
+    drawSide();
+    showStats();
+  }
+
+  // ---- input ----
+
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if (state !== 'playing') {
+      const resumeKey = state === 'paused' && (e.code === 'KeyP' || e.code === 'Escape');
+      if (e.code === 'Enter' || resumeKey) {
+        e.preventDefault();
+        primary();
+      }
+      return;
+    }
+
+    const act = KEYMAP[e.code];
+    if (!act) return;
+    e.preventDefault(); // Arrows and Space would otherwise scroll the page.
+    if (e.repeat) return;
+    doAct(act, true);
+    draw();
+  });
+
+  document.addEventListener('keyup', (e) => {
+    const act = KEYMAP[e.code];
+    if (act === 'left' || act === 'right' || act === 'soft') doAct(act, false);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
+    const act = btn.dataset.act as Act;
+    let down = false;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (state !== 'playing') return;
+      down = true;
+      btn.setPointerCapture?.(e.pointerId);
+      doAct(act, true);
+      draw();
+    });
+    const up = () => {
+      if (!down) return;
+      down = false;
+      doAct(act, false);
+    };
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+
+  primaryBtn.addEventListener('click', primary);
+  pauseBtn.addEventListener('click', () => (state === 'paused' ? resume() : pause()));
+
+  // Leaving the tab or window pauses, so nothing piles up while you are away.
+  document.addEventListener('visibilitychange', () => document.hidden && pause());
+  addEventListener('blur', pause);
+
+  // ---- setup ----
+
+  const refit = () => {
+    fitCanvas(boardCv);
+    fitCanvas(nextCv);
+    fitCanvas(holdCv);
+    draw();
+  };
+  new ResizeObserver(refit).observe(boardCv);
+  new ResizeObserver(refit).observe(nextCv);
+
+  const retheme = () => {
+    readTheme();
+    draw();
+  };
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+  coarse.addEventListener('change', sync);
+
+  readTheme();
+  sync();
+  refit();
+</script>
